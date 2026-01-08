@@ -1,0 +1,80 @@
+Bootstrap: docker
+From: ubuntu:20.04
+
+%help
+    This image installs the GeoMxNGSPipeline package using the vendor installer script.
+    It exposes the CLI as the container runscript: `geomxngspipeline`.
+
+    Build (place the vendor files next to this def file):
+      - GeoMxNGSPipeline_Linux_*.sh
+      - GeoMxNGSPipeline.tgz
+
+    Usage:
+      apptainer run geomxngspipeline.sif
+      apptainer exec geomxngspipeline.sif geomxngspipeline <args...>
+
+    Licence acceptance (read-only SIF):
+      The CLI records acceptance by creating:
+        /var/GeoMxNGSPipeline/agreement_cli_yes
+
+      Because a .sif is read-only at runtime, provide a writable marker file via a bind mount:
+
+        mkdir -p geomx_license
+        touch geomx_license/agreement_cli_yes
+        chmod 666 geomx_license/agreement_cli_yes
+
+        # batch-friendly run
+        apptainer exec \
+          --bind "$PWD/geomx_license/agreement_cli_yes:/var/GeoMxNGSPipeline/agreement_cli_yes" \
+          geomxngspipeline.sif geomxngspipeline <args...>
+
+        # or batch-friendly runscript
+        apptainer run \
+          --bind "$PWD/geomx_license/agreement_cli_yes:/var/GeoMxNGSPipeline/agreement_cli_yes" \
+          geomxngspipeline.sif <args...>
+
+    Alternative:
+      Use a persistent overlay if you prefer (acceptance stored in overlay):
+        # Create overlay
+        apptainer overlay create --size 1024 geomx.overlay.img
+        apptainer exec --overlay geomx.overlay.img geomxngspipeline.sif geomxngspipeline
+        apptainer run --overlay geomx.overlay.img geomxngspipeline.sif 
+
+%files
+    GeoMxNGSPipeline_Linux_*.sh /opt/geomx-installer/GeoMxNGSPipeline_installer.sh
+    GeoMxNGSPipeline.tgz /opt/geomx-installer/GeoMxNGSPipeline.tgz
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update
+    # Keep this minimal; add libs here only if the vendor binaries complain at runtime.
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        bash \
+        coreutils \
+        tar \
+        gzip \
+        procps \
+        systemd \
+        libicu66
+    rm -rf /var/lib/apt/lists/*
+
+    chmod +x /opt/geomx-installer/GeoMxNGSPipeline_installer.sh
+
+    cd /opt/geomx-installer
+
+    # Installer prompts for a port; sending a newline chooses the default (per vendor docs).
+    printf "\n" | /bin/bash ./GeoMxNGSPipeline_installer.sh
+
+    # Reduce image size
+    rm -rf /opt/geomx-installer
+
+%environment
+    # Vendor docs: make CLI available everywhere by adding /var/GeoMxNGSPipeline to PATH.
+    export PATH="/var/GeoMxNGSPipeline:${PATH}"
+
+%runscript
+    # Default behaviour: run the CLI
+    exec geomxngspipeline "$@"
