@@ -1,0 +1,79 @@
+# Adapted from: https://stackoverflow.com/a/72085434
+# Author: Oscar Kjell
+# Retrieved 2026-01-07, License - CC BY-SA 4.0
+# Changes: bumped Ubuntu and R versions; updated installation for the text package (v1.8.0).
+
+Bootstrap: docker
+From: ubuntu:jammy
+
+%environment
+  export LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+%post
+    # Install
+    export TZ=Etc/UCT
+    ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+    apt-get -y update
+
+    export R_VERSION=4.5.2
+    echo "export R_VERSION=${R_VERSION}" >> $APPTAINER_ENVIRONMENT
+
+     # Install R and dependencies
+     apt-get install -y --no-install-recommends build-essential software-properties-common curl wget pkg-config 
+     wget -qO- https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc | \
+       tee -a /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc
+     add-apt-repository \
+       "deb https://cloud.r-project.org/bin/linux/ubuntu $(lsb_release -cs)-cran40/"
+     apt-get install -y --no-install-recommends \
+     r-base=${R_VERSION}* \
+     r-base-core=${R_VERSION}* \
+     r-base-dev=${R_VERSION}* \
+     r-recommended=${R_VERSION}* \
+     r-base-html=${R_VERSION}* \
+     r-doc-html=${R_VERSION}* \
+     libcurl4-openssl-dev \
+     libssl-dev \
+     libxml2-dev \
+     libcairo2-dev \
+     libxt-dev \
+     libopenblas-dev \
+     default-jdk \
+     libtiff5-dev \
+     libgit2-dev \
+     libharfbuzz-dev \
+     libfribidi-dev \
+     libomp-dev
+    apt-get -y clean
+
+    # Add a default CRAN mirror
+    echo "options(repos = c(CRAN = 'https://cran.rstudio.com/'), download.file.method = 'libcurl')" >> /usr/lib/R/etc/Rprofile.site
+
+    # Fix R package libpaths (helps RStudio Server find the right directories)
+    mkdir -p /usr/lib64/R/etc
+    echo "R_LIBS_USER='/usr/lib64/R/library'" >> /usr/lib64/R/etc/Renviron
+    echo "R_LIBS_SITE='${R_PACKAGE_DIR}'" >> /usr/lib64/R/etc/Renviron
+
+    # Clean up
+    rm -rf /var/lib/apt/lists/*
+
+    # Install Miniconda
+    cd /
+    wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh
+    bash Miniconda3-latest-Linux-x86_64.sh -b -p /miniconda
+
+/bin/bash <<EOF
+    rm Miniconda3-latest-Linux-x86_64.sh
+    source /miniconda/etc/profile.d/conda.sh
+    conda config --set plugins.auto_accept_tos yes
+    conda update --all -y -c conda-forge
+    # Install reticulate and text
+    Rscript -e 'install.packages("reticulate")'
+    Rscript -e 'install.packages("glmnet")'
+    Rscript -e 'install.packages("text")'
+    # Create the Conda environment at a system folder
+    Rscript -e 'text::textrpp_install(prompt = FALSE)'
+    Rscript -e 'text::textrpp_initialize(save_profile = FALSE, prompt = FALSE, textEmbed_test = TRUE)'
+    conda clean --all -y
+    rm -rf /root/.cache /root/.local 
+EOF
+    echo "export RETICULATE_PYTHON=/miniconda/envs/textrpp_condaenv/bin/python" >> $APPTAINER_ENVIRONMENT
