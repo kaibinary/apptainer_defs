@@ -13,32 +13,30 @@ From: ubuntu:20.04
       apptainer run geomxngspipeline.sif
       apptainer exec geomxngspipeline.sif geomxngspipeline <args...>
 
-    Licence acceptance (read-only SIF):
-      The CLI records acceptance by creating:
-        /var/GeoMxNGSPipeline/agreement_cli_yes
+    # Licence acceptance (read-only SIF):
+    #   The CLI records acceptance by creating:
+    #     /var/GeoMxNGSPipeline/agreement_cli_yes
 
-      Because a .sif is read-only at runtime, provide a writable marker file via a bind mount:
+    #   Because a .sif is read-only at runtime, provide a writable marker file via a bind mount:
 
-        mkdir -p geomx_license
-        touch geomx_license/agreement_cli_yes
-        chmod 666 geomx_license/agreement_cli_yes
+    #     mkdir -p geomx_license
+    #     touch geomx_license/agreement_cli_yes
+    #     chmod 666 geomx_license/agreement_cli_yes
 
         # batch-friendly run
         apptainer exec \
-          --bind "$PWD/geomx_license/agreement_cli_yes:/var/GeoMxNGSPipeline/agreement_cli_yes" \
           geomxngspipeline.sif geomxngspipeline <args...>
 
         # or batch-friendly runscript
         apptainer run \
-          --bind "$PWD/geomx_license/agreement_cli_yes:/var/GeoMxNGSPipeline/agreement_cli_yes" \
           geomxngspipeline.sif <args...>
 
-    Alternative:
-      Use a persistent overlay if you prefer (acceptance stored in overlay):
-        # Create overlay
-        apptainer overlay create --size 1024 geomx.overlay.img
-        apptainer exec --overlay geomx.overlay.img geomxngspipeline.sif geomxngspipeline
-        apptainer run --overlay geomx.overlay.img geomxngspipeline.sif 
+    # Alternative:
+    #   Use a persistent overlay if you prefer (acceptance stored in overlay):
+    #     # Create overlay
+    #     apptainer overlay create --size 1024 geomx.overlay.img
+    #     apptainer exec --overlay geomx.overlay.img geomxngspipeline.sif geomxngspipeline
+    #     apptainer run --overlay geomx.overlay.img geomxngspipeline.sif 
 
 %files
     GeoMxNGSPipeline_Linux_*.sh /opt/geomx-installer/GeoMxNGSPipeline_installer.sh
@@ -70,6 +68,9 @@ From: ubuntu:20.04
 
     # Reduce image size
     rm -rf /opt/geomx-installer
+
+    # Accept license
+    touch /var/GeoMxNGSPipeline/agreement_cli_yes
 
 %environment
     # Vendor docs: make CLI available everywhere by adding /var/GeoMxNGSPipeline to PATH.
